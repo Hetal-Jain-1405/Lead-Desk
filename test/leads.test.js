@@ -44,6 +44,33 @@ test('stats counts persisted leads created today in IST', async () => {
   await t.close();
 });
 
+test('manager sees all leads in their own team while admin sees every team', async () => {
+  const t = await startTestServer();
+  addUser(t.db, { id: 1, role: 'manager', team: 'sales' });
+  addUser(t.db, { id: 2, role: 'admin', team: 'sales' });
+  addUser(t.db, { id: 3, role: 'manager', team: 'accounts' });
+  const insertLead = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  insertLead.run('Sales unassigned', 'sales-unassigned@example.com', 'Test', 'sales', null, '2025-01-03T10:00:00.000Z');
+  insertLead.run('Sales owned by another user', 'sales-owned@example.com', 'Test', 'sales', 2, '2025-01-02T10:00:00.000Z');
+  insertLead.run('Accounts lead', 'accounts@example.com', 'Test', 'accounts', 3, '2025-01-01T10:00:00.000Z');
+
+  const managerRes = await t.request('/api/leads', { userId: 1 });
+  assert.deepEqual(managerRes.body.map((lead) => lead.name), [
+    'Sales unassigned',
+    'Sales owned by another user',
+  ]);
+
+  const adminRes = await t.request('/api/leads', { userId: 2 });
+  assert.deepEqual(adminRes.body.map((lead) => lead.name), [
+    'Sales unassigned',
+    'Sales owned by another user',
+    'Accounts lead',
+  ]);
+  await t.close();
+});
+
 test('admin can list leads', async () => {
   const t = await startTestServer();
   addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
@@ -51,5 +78,34 @@ test('admin can list leads', async () => {
   const res = await t.request('/api/leads', { userId: 1 });
   assert.equal(res.status, 200);
   assert.equal(res.body.length, 1);
+  await t.close();
+});
+
+test('lead list includes owner names, note counts, and created-at ordering', async () => {
+  const t = await startTestServer();
+  addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
+  addUser(t.db, { id: 2, role: 'member', team: 'sales' });
+  const insertLead = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  const assignedId = Number(
+    insertLead.run('Assigned', 'assigned@example.com', 'Test', 'sales', 2, '2025-01-01T10:00:00.000Z')
+      .lastInsertRowid,
+  );
+  insertLead.run('Unassigned', 'unassigned@example.com', 'Test', 'sales', null, '2025-01-02T10:00:00.000Z');
+  const insertNote = t.db.prepare(
+    'INSERT INTO notes (lead_id, author_id, body, content) VALUES (?, ?, ?, ?)',
+  );
+  insertNote.run(assignedId, 1, 'First note', 'First note');
+  insertNote.run(assignedId, 1, 'Second note', 'Second note');
+
+  const res = await t.request('/api/leads', { userId: 1 });
+  assert.deepEqual(
+    res.body.map(({ name, owner_name, notes_count }) => ({ name, owner_name, notes_count })),
+    [
+      { name: 'Unassigned', owner_name: null, notes_count: 0 },
+      { name: 'Assigned', owner_name: 'User 2', notes_count: 2 },
+    ],
+  );
   await t.close();
 });

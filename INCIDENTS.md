@@ -12,3 +12,15 @@
 - **Cause:** The count was stored in an in-memory variable, which is not persistent across Lambda instances or restarts.
 - **Fix:** Removed the in-memory counter and query SQLite with `COUNT(*)` for leads created within the current IST calendar day. A test verifies persisted counts and the IST day boundaries.
 
+## Leads list takes several seconds to load
+
+- **How it was found:** The leads list became slow to load with a few hundred leads.
+- **Cause:** The endpoint fetched the leads, then made separate owner-name and notes-count queries for each lead. Since each hosted SQLite query takes about 10 ms, these N+1 round trips accumulated into several seconds.
+- **Fix:** Replaced the per-lead lookups with a single SQL query that left-joins owners and aggregates note counts, preserving the existing response fields and newest-first ordering. A test verifies owner names, note counts, and ordering.
+
+## Sales manager can see Accounts leads
+
+- **How it was found:** A sales manager reported seeing leads belonging to the Accounts team.
+- **Cause:** The access scope treated managers the same as admins and returned all leads without filtering by team.
+- **Fix:** Kept all-team visibility for admins and restricted managers to leads in their own team. Member visibility rules remain unchanged. A test verifies that managers only see their team's leads while admins can see leads across teams.
+
