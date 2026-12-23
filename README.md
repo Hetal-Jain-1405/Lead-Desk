@@ -1,6 +1,6 @@
 # Lead Desk
 
-Lead Desk collects enquiries from the contact forms on client websites, lists them for the sales and accounts teams, and emails the sales head a summary of the previous day's leads every morning.
+Lead Desk collects enquiries from the contact forms on client websites, lists them for the sales and accounts teams, and emails the sales head a summary every morning of leads received from 9:00 AM IST the previous day up to 9:00 AM IST that morning.
 
 ## Requirements
 
