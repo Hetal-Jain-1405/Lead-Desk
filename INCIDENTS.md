@@ -24,3 +24,9 @@
 - **Cause:** The access scope treated managers the same as admins and returned all leads without filtering by team.
 - **Fix:** Kept all-team visibility for admins and restricted managers to leads in their own team. Member visibility rules remain unchanged. A test verifies that managers only see their team's leads while admins can see leads across teams.
 
+## Existing lead notes appear empty
+
+- **How it was found:** After the latest database migration, notes on existing leads appeared empty.
+- **Cause:** Migration `003_notes_content.sql` copied note text from `body` to `content` only when `content IS NOT NULL`. Newly added `content` values are `NULL`, so existing note text was not copied, while the lead detail endpoint reads from `content`.
+- **Fix:** Added migration `004_notes_content_backfill.sql` to copy `body` into `content` where `content IS NULL`, preserving any content already present. A migration test verifies the backfill and preservation behavior.
+
