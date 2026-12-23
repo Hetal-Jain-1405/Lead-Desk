@@ -22,6 +22,27 @@ test('enquiry form creates a lead and sends a thank-you email', async () => {
   await t.close();
 });
 
+test('duplicate enquiry retries create one lead and send one thank-you email', async () => {
+  const t = await startTestServer();
+  const body = {
+    name: 'Test Person',
+    email: 'test@mail.example',
+    message: 'Hello',
+    submission_id: 'submission-123',
+  };
+  const [first, retry] = await Promise.all([
+    t.request('/api/leads', { method: 'POST', body }),
+    t.request('/api/leads', { method: 'POST', body }),
+  ]);
+
+  assert.equal(first.status, 201);
+  assert.equal(retry.status, 201);
+  assert.equal(first.body.id, retry.body.id);
+  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM leads').get().n, 1);
+  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, 1);
+  await t.close();
+});
+
 test('enquiry form rejects a missing email', async () => {
   const t = await startTestServer();
   const res = await t.request('/api/leads', { method: 'POST', body: { name: 'A', message: 'Hi' } });

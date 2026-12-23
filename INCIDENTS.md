@@ -30,3 +30,9 @@
 - **Cause:** Migration `003_notes_content.sql` copied note text from `body` to `content` only when `content IS NOT NULL`. Newly added `content` values are `NULL`, so existing note text was not copied, while the lead detail endpoint reads from `content`.
 - **Fix:** Added migration `004_notes_content_backfill.sql` to copy `body` into `content` where `content IS NULL`, preserving any content already present. A migration test verifies the backfill and preservation behavior.
 
+## Duplicate enquiries create duplicate leads and thank-you emails
+
+- **How it was found:** People on slow mobile connections sometimes tapped Send more than once, resulting in duplicate leads and thank-you messages.
+- **Cause:** The form reused a `submission_id` for retries, but the API did not use it to identify duplicate submissions, and the database did not enforce uniqueness.
+- **Fix:** The API now inserts leads using the submission ID as an idempotency key and returns the existing lead for retries without sending another thank-you email. Migration `005_unique_lead_submission_id.sql` clears submission IDs from later duplicate rows while preserving those leads, then adds a unique partial index for non-null submission IDs. A regression test verifies concurrent retries create one lead and send one email.
+
