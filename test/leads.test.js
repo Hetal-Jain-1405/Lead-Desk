@@ -29,6 +29,21 @@ test('enquiry form rejects a missing email', async () => {
   await t.close();
 });
 
+test('stats counts persisted leads created today in IST', async () => {
+  const t = await startTestServer({ clock: () => new Date('2025-01-15T12:00:00.000Z') });
+  const insertLead = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, created_at) VALUES (?, ?, ?, ?, ?)',
+  );
+  insertLead.run('Previous day', 'previous@example.com', 'Test', 'sales', '2025-01-14T18:29:59.999Z');
+  insertLead.run('At IST midnight', 'midnight@example.com', 'Test', 'sales', '2025-01-14T18:30:00.000Z');
+  insertLead.run('Today', 'today@example.com', 'Test', 'sales', '2025-01-15T12:00:00.000Z');
+  insertLead.run('Next day', 'next@example.com', 'Test', 'sales', '2025-01-15T18:30:00.000Z');
+
+  const res = await t.request('/api/stats');
+  assert.deepEqual(res.body, { leadsToday: 2 });
+  await t.close();
+});
+
 test('admin can list leads', async () => {
   const t = await startTestServer();
   addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
