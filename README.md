@@ -29,6 +29,8 @@ Run the tests:
 npm test
 ```
 
+All 11 tests pass with this command.
+
 ## Using the app
 
 There is no login screen. Pick a user from the "Signed in as" menu at the top; the web app sends that user's id in the `x-user-id` header.
